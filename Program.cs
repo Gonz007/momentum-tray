@@ -23,8 +23,8 @@ using Forms = System.Windows.Forms;
 [assembly: AssemblyTitle("Momentum Tray")]
 [assembly: AssemblyProduct("Momentum Tray")]
 [assembly: AssemblyDescription("Controles Bluetooth para los MOMENTUM 4")]
-[assembly: AssemblyVersion("1.1.2.0")]
-[assembly: AssemblyFileVersion("1.1.2.0")]
+[assembly: AssemblyVersion("1.1.3.0")]
+[assembly: AssemblyFileVersion("1.1.3.0")]
 
 namespace MomentumTray
 {
@@ -73,9 +73,11 @@ namespace MomentumTray
         private ulong address, cachedAddress;
         private bool scanning, discoveryComplete, busy, painting, audioEdited, waitingForSlider, pageRefresh, closing, connectionFailed;
         private int tab, prefetchPages, writingPage = -1, connectionGeneration, lastBattery = -1, previousPodcastMode;
+        private int panelOpening, noiseReadOpening = -1;
         private DateTime lastHidden = DateTime.MinValue;
         private Forms.Screen screen;
         private bool anchoring;
+        private bool HasCurrentNoise { get { return pages[0] != null && noiseReadOpening == panelOpening; } }
 
         public Tray()
         {
@@ -260,6 +262,7 @@ namespace MomentumTray
                 }
                 address = found;
                 connectionGeneration++;
+                noiseReadOpening = -1;
                 queuedChanges.Clear();
                 sliderDelay.Stop();
                 waitingForSlider = false;
@@ -279,6 +282,7 @@ namespace MomentumTray
                     prefetchPages = (1 << pages.Length) - 1;
                 }
                 if (!busy) ReleaseHeadset();
+                PaintNoise(pages[0] == null ? null : pages[0].Noise);
                 DrawStatus();
                 ShowCurrentPage();
                 RunNext();
@@ -292,8 +296,10 @@ namespace MomentumTray
             if (closing) return;
             appearance.Refresh();
             if (window.IsVisible) { window.Activate(); return; }
+            panelOpening++;
             screen = Forms.Screen.FromPoint(Forms.Cursor.Position);
             ReadStartupSetting();
+            PaintNoise(pages[0] == null ? null : pages[0].Noise);
             DrawStatus();
             ShowCurrentPage();
             var work = screen.WorkingArea;
@@ -303,7 +309,11 @@ namespace MomentumTray
             Anchor();
             window.Activate();
             Scan();
-            if (address != 0) PrefetchMissing();
+            if (address != 0)
+            {
+                PrefetchMissing();
+                prefetchPages |= 1; // The headset's touch controls can change noise settings while the panel is closed.
+            }
             UpdatePanel();
         }
 
@@ -406,6 +416,7 @@ namespace MomentumTray
             prefetchPages &= ~(1 << page);
             ulong currentAddress = address;
             int generation = connectionGeneration;
+            int opening = window.IsVisible ? panelOpening : -1;
             busy = true;
             if (change != null)
             {
@@ -436,6 +447,7 @@ namespace MomentumTray
                 connectionFailed = false;
                 lastBattery = result.Battery;
                 pages[page] = result;
+                if (page == 0 && window.IsVisible && opening == panelOpening) noiseReadOpening = opening;
                 if (recovered) PrefetchMissing();
                 if (change != null && change.DiscardEqDraft && result.Feedback == null) audioEdited = false;
                 if (page == tab) PaintCurrentPage();
@@ -531,8 +543,8 @@ namespace MomentumTray
 
         private void PaintNoise(Noise noise)
         {
-            bool known = noise != null;
-            Control<RadioButton>("Off").Visibility = !known || noise.SupportsOff ? Visibility.Visible : Visibility.Collapsed;
+            bool known = noise != null && HasCurrentNoise;
+            Control<RadioButton>("Off").Visibility = noise == null || noise.SupportsOff ? Visibility.Visible : Visibility.Collapsed;
             Control<RadioButton>("Off").IsChecked = known && noise.Off;
             Control<RadioButton>("Adaptive").IsChecked = known && !noise.Off && noise.Adaptive;
             Control<RadioButton>("Custom").IsChecked = known && !noise.Off && !noise.Adaptive;
@@ -541,15 +553,15 @@ namespace MomentumTray
             if (known) level.Value = noise.Level;
             level.IsEnabled = known && !noise.Off && !noise.Adaptive;
             DrawLevel();
-            Control<RadioButton>("WindOff").IsChecked = known && noise.Wind == 0;
-            Control<RadioButton>("WindMax").IsChecked = known && noise.Wind == 1;
-            Control<RadioButton>("WindAuto").IsChecked = known && noise.Wind == 2;
-            PaintSwitch("PauseTransparency", known ? noise.PauseInTransparency : -1);
+            Control<RadioButton>("WindOff").IsChecked = noise != null && noise.Wind == 0;
+            Control<RadioButton>("WindMax").IsChecked = noise != null && noise.Wind == 1;
+            Control<RadioButton>("WindAuto").IsChecked = noise != null && noise.Wind == 2;
+            PaintSwitch("PauseTransparency", noise == null ? -1 : noise.PauseInTransparency);
         }
 
         private void DrawLevel()
         {
-            if (pages[0] == null)
+            if (!HasCurrentNoise)
             {
                 Label("LevelLabel", "Intensidad");
                 Label("LevelValue", "");
@@ -678,7 +690,7 @@ namespace MomentumTray
 
         private void SetPageEnabled(bool enabled)
         {
-            Control<Border>("NoisePane").IsEnabled = enabled;
+            Control<Border>("NoisePane").IsEnabled = enabled && HasCurrentNoise;
             Control<Border>("AudioPane").IsEnabled = enabled;
             Control<StackPanel>("Peers").IsEnabled = enabled;
             Control<Button>("RefreshPeers").IsEnabled = address != 0 && writingPage != 2;

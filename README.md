@@ -1,28 +1,32 @@
 # Momentum Tray
 
-Control de escritorio en español para los Sennheiser MOMENTUM 4 en Windows 11 de 64 bits. Se abre junto al reloj y sigue el modo claro u oscuro de la barra de tareas. Los botones seleccionados usan el color de énfasis de Windows y se actualizan mientras la aplicación está abierta. La parte inferior del panel muestra la conexión Bluetooth y la batería.
+A Windows 11 tray app for the Sennheiser MOMENTUM 4. The panel opens next to the clock and follows Windows light and dark modes and the system accent color. Its footer shows the Bluetooth connection and headset battery level. The app interface is in Spanish.
 
-| Modo oscuro | Modo claro |
+| Dark mode | Light mode |
 | --- | --- |
-| ![Panel oscuro con énfasis verde azulado](assets/vista-oscura.png) | ![Panel claro con énfasis azul](assets/vista-clara.png) |
+| ![Dark panel with a teal accent](assets/dark-mode.png) | ![Light panel with a blue accent](assets/light-mode.png) |
 
-## Uso
+## Get started
 
-Descarga el ejecutable portátil desde [Releases](https://github.com/Gonz007/momentum-tray/releases/latest). Haz clic en los audífonos de la bandeja de Windows para abrir el panel. Si el icono aparece bajo la flecha `^`, puedes arrastrarlo junto al reloj. Cerrar el panel deja la app en la bandeja. Para salir, haz clic derecho en el icono y elige **Salir de Momentum Tray**.
+1. Pair your MOMENTUM 4 headphones in Windows Bluetooth settings.
+2. Download and run the portable executable from [Releases](https://github.com/Gonz007/momentum-tray/releases/latest).
+3. Click the headphones icon in the system tray to open the panel. If the icon is under the hidden icons arrow, drag it next to the clock.
 
-Al detectar los audífonos, la app lee las cuatro pestañas en segundo plano. Los datos disponibles aparecen al abrir el panel o cambiar de pestaña y se actualizan por Bluetooth. Al reabrir el panel, el modo y el porcentaje de Ambiente esperan una lectura nueva para reflejar los cambios hechos con los controles táctiles de los audífonos.
+Closing the panel leaves Momentum Tray in the system tray. To quit, right-click the tray icon and select **Salir de Momentum Tray**. To launch it at sign-in, enable **Iniciar con Windows** in **Ajustes** and keep the executable in the same folder.
 
-| Pestaña | Controles |
+## Controls
+
+| Tab | What you can control |
 | --- | --- |
-| Ambiente | Cancelación de ruido, transparencia, modo adaptativo, apagado del control de ruido, reducción de viento y pausa en transparencia máxima. |
-| Sonido | Ecualizador de cinco bandas, refuerzo de graves, sonido neutro y modo pódcast. El ecualizador requiere firmware 3.18 o posterior. |
-| Conexión | Lista de dispositivos vinculados, conexión o desconexión de otros equipos vinculados y acceso a Bluetooth de Windows. |
-| Ajustes | Detección de uso, pausa inteligente, bloqueo táctil, comodidad en llamadas, respuesta automática, temporizador de apagado e inicio con Windows. |
+| Noise control (**Ambiente**) | Active noise cancellation, transparency, adaptive mode, noise control off, wind noise reduction, and pausing at full transparency. |
+| Audio (**Sonido**) | Five-band equalizer, bass boost, neutral sound, and podcast mode. The equalizer requires headset firmware 3.18 or later. |
+| Connections (**Conexión**) | View paired devices, connect or disconnect other paired devices, and open Windows Bluetooth settings. |
+| Settings (**Ajustes**) | On-head detection, smart pause, touch control lock, call comfort, auto-answer, auto power-off, and launch at sign-in. |
 
-Si activas **Iniciar con Windows**, conserva el ejecutable en la misma carpeta. El panel confirma los ajustes leyendo las respuestas de los auriculares. Las actualizaciones de firmware y la personalización auditiva siguen en Smart Control Plus.
+Momentum Tray reads the four tabs in the background when it detects the headphones. It refreshes values over Bluetooth. When you reopen the panel, the noise control mode and percentage appear after a fresh reading so changes made with the headset's touch controls are reflected. Use Sennheiser Smart Control Plus for firmware updates and hearing personalization.
 
-## Compilación
+## Build from source
 
-Ejecuta `./Compilar.ps1` en PowerShell desde la carpeta del código. Puedes indicar otra ruta con `-Salida`. El proyecto usa .NET Framework y los metadatos de Windows incluidos en Windows 11 x64.
+Run `./build.ps1` in PowerShell on Windows 11 x64. Use `-OutputPath` to set a different destination. The build uses .NET Framework and Windows metadata included with Windows.
 
-El control Bluetooth utiliza el protocolo GAIA v3 documentado por proyectos de la comunidad. [Mapa de comandos de sennheiser-control](https://github.com/xndbogdan/sennheiser-control/blob/main/PROTOCOL.md) · [momentum-control](https://github.com/Ariazonaa/momentum-control).
+Momentum Tray controls the headphones over Bluetooth using GAIA v3. See the community [sennheiser-control protocol reference](https://github.com/xndbogdan/sennheiser-control/blob/main/PROTOCOL.md) and [momentum-control](https://github.com/Ariazonaa/momentum-control).

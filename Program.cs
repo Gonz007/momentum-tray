@@ -23,8 +23,8 @@ using Forms = System.Windows.Forms;
 [assembly: AssemblyTitle("Momentum Tray")]
 [assembly: AssemblyProduct("Momentum Tray")]
 [assembly: AssemblyDescription("Controles Bluetooth para los MOMENTUM 4")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.1.2.0")]
+[assembly: AssemblyFileVersion("1.1.2.0")]
 
 namespace MomentumTray
 {
@@ -60,7 +60,8 @@ namespace MomentumTray
         private readonly Appearance appearance;
         private Icon disconnected, connected;
         private readonly DispatcherTimer discovery, refresh, sliderDelay;
-        private readonly Queue<Tuple<Action<Headset>, bool>> queuedChanges = new Queue<Tuple<Action<Headset>, bool>>();
+        private readonly Queue<Change> queuedChanges = new Queue<Change>();
+        private readonly Snapshot[] pages = new Snapshot[4];
         private readonly Window window;
         private readonly Slider[] bands = new Slider[5];
         private readonly TextBlock[] bandValues = new TextBlock[5];
@@ -69,9 +70,9 @@ namespace MomentumTray
         private readonly RadioButton[] timers = new RadioButton[4];
 
         private Headset headset;
-        private ulong address;
-        private bool scanning, busy, painting, audioEdited, waitingForSlider, pageRefresh, closing, connectionFailed;
-        private int tab, shownTab = -1, lastBattery = -1, previousPodcastMode;
+        private ulong address, cachedAddress;
+        private bool scanning, discoveryComplete, busy, painting, audioEdited, waitingForSlider, pageRefresh, closing, connectionFailed;
+        private int tab, prefetchPages, writingPage = -1, connectionGeneration, lastBattery = -1, previousPodcastMode;
         private DateTime lastHidden = DateTime.MinValue;
         private Forms.Screen screen;
         private bool anchoring;
@@ -129,7 +130,7 @@ namespace MomentumTray
                 {
                     tab = page;
                     Feedback(null);
-                    DrawPage();
+                    ShowCurrentPage();
                     UpdatePanel();
                 };
             }
@@ -150,7 +151,7 @@ namespace MomentumTray
             level.ValueChanged += delegate
             {
                 DrawLevel();
-                if (painting || headset == null || !level.IsEnabled) return;
+                if (painting || address == 0 || pages[0] == null || !level.IsEnabled) return;
                 waitingForSlider = true;
                 sliderDelay.Stop();
                 sliderDelay.Start();
@@ -249,15 +250,38 @@ namespace MomentumTray
             try
             {
                 ulong found = await Task.Run(() => Bluetooth.FindHeadphones());
-                if (closing || address == found) return;
+                if (closing) return;
+                bool first = !discoveryComplete;
+                discoveryComplete = true;
+                if (address == found)
+                {
+                    if (first) DrawPage();
+                    return;
+                }
                 address = found;
+                connectionGeneration++;
                 queuedChanges.Clear();
-                lastBattery = -1;
+                sliderDelay.Stop();
+                waitingForSlider = false;
                 connectionFailed = false;
+                pageRefresh = false;
+                prefetchPages = 0;
+                if (found != 0)
+                {
+                    if (cachedAddress != found)
+                    {
+                        cachedAddress = found;
+                        Array.Clear(pages, 0, pages.Length);
+                        lastBattery = -1;
+                        audioEdited = false;
+                        previousPodcastMode = 0;
+                    }
+                    prefetchPages = (1 << pages.Length) - 1;
+                }
                 if (!busy) ReleaseHeadset();
                 DrawStatus();
-                DrawPage();
-                if (window.IsVisible) UpdatePanel();
+                ShowCurrentPage();
+                RunNext();
             }
             catch (Exception) { if (!closing && window.IsVisible) Feedback("Windows no pudo consultar Bluetooth."); }
             finally { scanning = false; }
@@ -269,10 +293,9 @@ namespace MomentumTray
             appearance.Refresh();
             if (window.IsVisible) { window.Activate(); return; }
             screen = Forms.Screen.FromPoint(Forms.Cursor.Position);
-            connectionFailed = false;
             ReadStartupSetting();
             DrawStatus();
-            DrawPage();
+            ShowCurrentPage();
             var work = screen.WorkingArea;
             window.Left = work.Right - 390;
             window.Top = work.Bottom - 420;
@@ -280,6 +303,7 @@ namespace MomentumTray
             Anchor();
             window.Activate();
             Scan();
+            if (address != 0) PrefetchMissing();
             UpdatePanel();
         }
 
@@ -301,9 +325,10 @@ namespace MomentumTray
             if (!window.IsVisible) return;
             lastHidden = DateTime.UtcNow;
             window.Hide();
-            if (waitingForSlider && !busy) { sliderDelay.Stop(); SendLevel(); }
-            if (!busy) ReleaseHeadset();
+            pageRefresh = false;
+            if (waitingForSlider) { sliderDelay.Stop(); SendLevel(); }
             audioEdited = false;
+            RunNext();
         }
 
         private void Anchor()
@@ -336,36 +361,68 @@ namespace MomentumTray
         private void SendLevel()
         {
             if (!waitingForSlider) return;
-            if (busy) { sliderDelay.Start(); return; }
             waitingForSlider = false;
             int selected = (int)Math.Round(Control<Slider>("Level").Value);
-            UpdatePanel(device => device.Request(0x1a02, (byte)selected));
+            UpdatePanel(device => device.Request(0x1a02, (byte)selected), targetPage: 0);
         }
 
-        private async void UpdatePanel(Action<Headset> change = null, bool discardEqDraft = false)
+        private void UpdatePanel(Action<Headset> change = null, bool discardEqDraft = false, int? targetPage = null)
         {
             if (closing || (!window.IsVisible && change == null) || address == 0) return;
-            if (busy)
+            if (change == null) pageRefresh = true;
+            else queuedChanges.Enqueue(new Change(targetPage ?? tab, change, discardEqDraft));
+            RunNext();
+        }
+
+        private void PrefetchMissing()
+        {
+            for (int page = 0; page < pages.Length; page++)
+                if (pages[page] == null) prefetchPages |= 1 << page;
+        }
+
+        private async void RunNext()
+        {
+            if (busy || closing || address == 0) return;
+            Change change = queuedChanges.Count == 0 ? null : queuedChanges.Dequeue();
+            int page;
+            if (change != null) page = change.Page;
+            else if (waitingForSlider) return;
+            else if (window.IsVisible && pageRefresh)
             {
-                if (change == null) pageRefresh = true;
-                else queuedChanges.Enqueue(Tuple.Create(change, discardEqDraft));
+                page = tab;
+                pageRefresh = false;
+            }
+            else if (prefetchPages != 0)
+            {
+                page = (prefetchPages & (1 << tab)) != 0 ? tab : 0;
+                while ((prefetchPages & (1 << page)) == 0) page++;
+            }
+            else
+            {
+                if (!window.IsVisible) ReleaseHeadset();
                 return;
             }
-            if (waitingForSlider && change == null) return;
-            int page = tab;
+
+            prefetchPages &= ~(1 << page);
             ulong currentAddress = address;
+            int generation = connectionGeneration;
             busy = true;
-            if (change != null) { Feedback(null); SetPageEnabled(false); }
+            if (change != null)
+            {
+                writingPage = page;
+                Feedback(null);
+                DrawPage();
+            }
             Headset device = headset;
             try
             {
-                device = await Task.Run(() => device ?? new Headset(currentAddress));
                 Snapshot result = await Task.Run(() =>
                 {
+                    if (device == null) device = new Headset(currentAddress);
                     string error = null;
                     if (change != null)
                     {
-                        try { change(device); }
+                        try { change.Apply(device); }
                         catch (CommandRejected ex) { error = ex.Message; }
                         catch (InvalidOperationException ex) { error = ex.Message; }
                     }
@@ -373,33 +430,37 @@ namespace MomentumTray
                     snapshot.Feedback = error;
                     return snapshot;
                 });
-                if (closing || currentAddress != address) return;
+                if (closing || generation != connectionGeneration) return;
                 headset = device;
+                bool recovered = connectionFailed;
                 connectionFailed = false;
                 lastBattery = result.Battery;
-                if (discardEqDraft && result.Feedback == null) audioEdited = false;
-                if (page == tab && !waitingForSlider && queuedChanges.Count == 0) Paint(result, page);
+                pages[page] = result;
+                if (recovered) PrefetchMissing();
+                if (change != null && change.DiscardEqDraft && result.Feedback == null) audioEdited = false;
+                if (page == tab) PaintCurrentPage();
                 if (result.Feedback != null) Feedback(result.Feedback);
                 DrawStatus();
             }
             catch (CommandRejected ex)
             {
-                if (!closing && currentAddress == address)
+                if (!closing && generation == connectionGeneration)
                 {
                     headset = device;
-                    shownTab = -1;
                     connectionFailed = headset == null;
-                    Feedback(ex.Message);
+                    if (connectionFailed) { prefetchPages = 0; pageRefresh = false; }
+                    if (page == tab || change != null) Feedback(ex.Message);
                     DrawStatus();
                 }
             }
             catch (Exception ex)
             {
-                if (!closing && currentAddress == address)
+                if (!closing && generation == connectionGeneration)
                 {
                     connectionFailed = true;
-                    lastBattery = -1;
-                    shownTab = -1;
+                    prefetchPages = 0;
+                    pageRefresh = false;
+                    queuedChanges.Clear();
                     string detail = ex is Win32Exception ? "Código de Bluetooth " + ((Win32Exception)ex).NativeErrorCode + "." : null;
                     if (change != null) Feedback("No se pudo confirmar el cambio en los audífonos. " + detail);
                     DrawStatus();
@@ -410,7 +471,8 @@ namespace MomentumTray
             finally
             {
                 busy = false;
-                if (closing || !window.IsVisible || currentAddress != address)
+                writingPage = -1;
+                if (closing || generation != connectionGeneration)
                 {
                     if (device != null && device != headset) device.Dispose();
                     ReleaseHeadset();
@@ -418,23 +480,9 @@ namespace MomentumTray
                 if (!closing)
                 {
                     DrawPage();
-                    SetPageEnabled(true);
-                    bool pending = pageRefresh || page != tab;
-                    pageRefresh = false;
-                    if (queuedChanges.Count > 0 && address != 0)
-                    {
-                        var next = queuedChanges.Dequeue();
-                        DeferUpdate(next.Item1, next.Item2);
-                    }
-                    else if (pending && window.IsVisible && !connectionFailed) DeferUpdate(null);
+                    RunNext();
                 }
             }
-        }
-
-        private void DeferUpdate(Action<Headset> change, bool discardEqDraft = false)
-        {
-            ulong target = address;
-            window.Dispatcher.BeginInvoke((Action)(() => { if (address == target) UpdatePanel(change, discardEqDraft); }));
         }
 
         private static Snapshot ReadPage(Headset device, int page)
@@ -454,18 +502,28 @@ namespace MomentumTray
             return state;
         }
 
-        private void Paint(Snapshot state, int page)
+        private void ShowCurrentPage()
         {
+            if (writingPage != tab) PaintCurrentPage();
+            DrawPage();
+        }
+
+        private void PaintCurrentPage()
+        {
+            if (tab == 0 && waitingForSlider) return;
+            foreach (Change change in queuedChanges)
+                if (change.Page == tab) return;
+
+            Snapshot state = pages[tab];
             painting = true;
             try
             {
-                shownTab = page;
-                switch (page)
+                switch (tab)
                 {
-                    case 0: PaintNoise(state.Noise); break;
-                    case 1: PaintAudio(state.Equalizer); break;
-                    case 2: PaintConnections(state.Connections); break;
-                    case 3: PaintSettings(state.Settings, state.Timer); break;
+                    case 0: PaintNoise(state == null ? null : state.Noise); break;
+                    case 1: PaintAudio(state == null ? null : state.Equalizer, state != null); break;
+                    case 2: PaintConnections(state == null ? null : state.Connections); break;
+                    case 3: PaintSettings(state == null ? null : state.Settings, state == null ? -1 : state.Timer); break;
                 }
             }
             finally { painting = false; }
@@ -473,22 +531,30 @@ namespace MomentumTray
 
         private void PaintNoise(Noise noise)
         {
-            Control<RadioButton>("Off").Visibility = noise.SupportsOff ? Visibility.Visible : Visibility.Collapsed;
-            Control<RadioButton>("Off").IsChecked = noise.Off;
-            Control<RadioButton>("Adaptive").IsChecked = !noise.Off && noise.Adaptive;
-            Control<RadioButton>("Custom").IsChecked = !noise.Off && !noise.Adaptive;
+            bool known = noise != null;
+            Control<RadioButton>("Off").Visibility = !known || noise.SupportsOff ? Visibility.Visible : Visibility.Collapsed;
+            Control<RadioButton>("Off").IsChecked = known && noise.Off;
+            Control<RadioButton>("Adaptive").IsChecked = known && !noise.Off && noise.Adaptive;
+            Control<RadioButton>("Custom").IsChecked = known && !noise.Off && !noise.Adaptive;
             var level = Control<Slider>("Level");
-            level.Value = noise.Level;
-            level.IsEnabled = !noise.Off && !noise.Adaptive;
+            level.Visibility = known ? Visibility.Visible : Visibility.Hidden;
+            if (known) level.Value = noise.Level;
+            level.IsEnabled = known && !noise.Off && !noise.Adaptive;
             DrawLevel();
-            Control<RadioButton>("WindOff").IsChecked = noise.Wind == 0;
-            Control<RadioButton>("WindMax").IsChecked = noise.Wind == 1;
-            Control<RadioButton>("WindAuto").IsChecked = noise.Wind == 2;
-            PaintSwitch("PauseTransparency", noise.PauseInTransparency);
+            Control<RadioButton>("WindOff").IsChecked = known && noise.Wind == 0;
+            Control<RadioButton>("WindMax").IsChecked = known && noise.Wind == 1;
+            Control<RadioButton>("WindAuto").IsChecked = known && noise.Wind == 2;
+            PaintSwitch("PauseTransparency", known ? noise.PauseInTransparency : -1);
         }
 
         private void DrawLevel()
         {
+            if (pages[0] == null)
+            {
+                Label("LevelLabel", "Intensidad");
+                Label("LevelValue", "");
+                return;
+            }
             int level = (int)Math.Round(Control<Slider>("Level").Value);
             bool adaptive = Control<RadioButton>("Adaptive").IsChecked == true;
             bool off = Control<RadioButton>("Off").IsChecked == true;
@@ -496,9 +562,21 @@ namespace MomentumTray
             Label("LevelValue", adaptive || off || level == 50 ? "" : Math.Abs(level - 50) * 2 + " %");
         }
 
-        private void PaintAudio(Equalizer equalizer)
+        private void PaintAudio(Equalizer equalizer, bool received)
         {
-            Control<StackPanel>("EqualizerControls").Visibility = equalizer == null ? Visibility.Collapsed : Visibility.Visible;
+            Control<StackPanel>("EqualizerControls").Visibility = received && equalizer == null ? Visibility.Collapsed : Visibility.Visible;
+            if (!received)
+            {
+                Label("EqualizerStatus", "");
+                for (int index = 0; index < bands.Length; index++)
+                {
+                    bands[index].Value = 0;
+                    bandValues[index].Text = "—";
+                }
+                PaintSwitch("Bass", -1);
+                PaintSwitch("Podcast", -1);
+                return;
+            }
             if (equalizer == null) { Label("EqualizerStatus", "El ecualizador de cinco bandas requiere firmware 3.18 o posterior."); return; }
             Label("EqualizerStatus", equalizer.Mode == 1 ? "Ecualizador activo" : equalizer.Mode == 2 ? "Modo pódcast activo" : equalizer.Mode == 0 ? "Sonido neutro" : "Otro modo de sonido activo");
             if (!audioEdited)
@@ -520,6 +598,7 @@ namespace MomentumTray
         {
             StackPanel rows = Control<StackPanel>("Peers");
             rows.Children.Clear();
+            if (connections == null) { Label("DevicesStatus", ""); return; }
             int count = connections.Peers.FindAll(peer => peer.Connected).Count;
             Label("DevicesStatus", connections.Peers.Count == 0 ? "Los audífonos no devolvieron dispositivos vinculados." : count == 1 ? "1 dispositivo conectado" : count + " dispositivos conectados");
             foreach (Peer peer in connections.Peers)
@@ -547,6 +626,7 @@ namespace MomentumTray
 
         private void PaintSettings(int[] settings, int timer)
         {
+            if (settings == null) settings = new[] { -1, -1, -1, -1, -1 };
             PaintSwitch("HeadDetection", settings[0]);
             PaintSwitch("SmartPause", settings[1], settings[0] == 1);
             PaintSwitch("TouchLock", settings[2]);
@@ -579,23 +659,29 @@ namespace MomentumTray
 
         private void DrawPage()
         {
-            bool ready = headset != null && address != 0 && shownTab == tab;
-            Control<Border>("NoisePane").Visibility = tab == 0 && ready ? Visibility.Visible : Visibility.Collapsed;
-            Control<Border>("AudioPane").Visibility = tab == 1 && ready ? Visibility.Visible : Visibility.Collapsed;
-            Control<Border>("DevicesPane").Visibility = tab == 2 && ready ? Visibility.Visible : Visibility.Collapsed;
+            bool offline = address == 0 && discoveryComplete;
+            bool unavailable = offline || (connectionFailed && pages[tab] == null);
+            bool enabled = address != 0 && pages[tab] != null && !connectionFailed && writingPage != tab;
+            Control<Border>("NoisePane").Visibility = tab == 0 && !unavailable ? Visibility.Visible : Visibility.Collapsed;
+            Control<Border>("AudioPane").Visibility = tab == 1 && !unavailable ? Visibility.Visible : Visibility.Collapsed;
+            Control<Border>("DevicesPane").Visibility = tab == 2 && !unavailable ? Visibility.Visible : Visibility.Collapsed;
             Control<Border>("SettingsPane").Visibility = tab == 3 ? Visibility.Visible : Visibility.Collapsed;
-            Control<StackPanel>("HeadsetSwitches").Visibility = tab == 3 && ready ? Visibility.Visible : Visibility.Collapsed;
-            Control<Border>("UnavailablePane").Visibility = !ready && tab != 3 ? Visibility.Visible : Visibility.Collapsed;
-            Label("UnavailableTitle", address == 0 ? "Esperando los audífonos" : connectionFailed ? "Control Bluetooth no disponible" : "Consultando los audífonos…");
-            Label("UnavailableText", address == 0 ? "Conecta tus MOMENTUM 4 por Bluetooth para habilitar los controles." : connectionFailed ? "Cierra Smart Control Plus si está abierto en el teléfono. El panel reintenta automáticamente." : "Leyendo los ajustes guardados en tus MOMENTUM 4.");
-            Control<Button>("OpenBluetooth").Visibility = address == 0 || connectionFailed ? Visibility.Visible : Visibility.Collapsed;
+            Control<StackPanel>("HeadsetSwitches").Visibility = tab == 3 && !offline ? Visibility.Visible : Visibility.Collapsed;
+            Control<Border>("UnavailablePane").Visibility = unavailable && tab != 3 ? Visibility.Visible : Visibility.Collapsed;
+            if (unavailable)
+            {
+                Label("UnavailableTitle", offline ? "Audífonos desconectados" : "Control Bluetooth no disponible");
+                Label("UnavailableText", offline ? "Conecta tus MOMENTUM 4 por Bluetooth para habilitar los controles." : "El panel reintenta la conexión automáticamente.");
+            }
+            SetPageEnabled(enabled);
         }
 
         private void SetPageEnabled(bool enabled)
         {
             Control<Border>("NoisePane").IsEnabled = enabled;
             Control<Border>("AudioPane").IsEnabled = enabled;
-            Control<Border>("DevicesPane").IsEnabled = enabled;
+            Control<StackPanel>("Peers").IsEnabled = enabled;
+            Control<Button>("RefreshPeers").IsEnabled = address != 0 && writingPage != 2;
             Control<StackPanel>("HeadsetSwitches").IsEnabled = enabled;
         }
 
@@ -608,7 +694,6 @@ namespace MomentumTray
         private void ReleaseHeadset()
         {
             if (headset != null) { headset.Dispose(); headset = null; }
-            shownTab = -1;
         }
 
         private void ApplyAppearance(Palette palette)
@@ -657,6 +742,20 @@ namespace MomentumTray
                 IntPtr handle = bitmap.GetHicon();
                 try { using (Icon original = Icon.FromHandle(handle)) return (Icon)original.Clone(); }
                 finally { DestroyIcon(handle); }
+            }
+        }
+
+        private sealed class Change
+        {
+            public readonly int Page;
+            public readonly Action<Headset> Apply;
+            public readonly bool DiscardEqDraft;
+
+            public Change(int page, Action<Headset> apply, bool discardEqDraft)
+            {
+                Page = page;
+                Apply = apply;
+                DiscardEqDraft = discardEqDraft;
             }
         }
 

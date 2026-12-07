@@ -10,6 +10,8 @@ Control de escritorio en español para los Sennheiser MOMENTUM 4 en Windows 11 d
 
 Descarga el ejecutable portátil desde [Releases](https://github.com/Gonz007/momentum-tray/releases/latest). Haz clic en los audífonos de la bandeja de Windows para abrir el panel. Si el icono aparece bajo la flecha `^`, puedes arrastrarlo junto al reloj. Cerrar el panel deja la app en la bandeja. Para salir, haz clic derecho en el icono y elige **Salir de Momentum Tray**.
 
+Al detectar los audífonos, la app lee las cuatro pestañas en segundo plano. Lo que ya leyó aparece al instante al abrir el panel o cambiar de pestaña y se actualiza por Bluetooth. Los controles esperan la primera lectura para habilitarse cuando la app acaba de arrancar.
+
 | Pestaña | Controles |
 | --- | --- |
 | Ambiente | Cancelación de ruido, transparencia, modo adaptativo, apagado del control de ruido, reducción de viento y pausa en transparencia máxima. |

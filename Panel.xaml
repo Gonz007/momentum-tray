@@ -197,7 +197,7 @@
       </Border>
       <Border x:Name="UnavailablePane" Style="{StaticResource Card}" Visibility="Collapsed">
         <StackPanel Margin="0,4">
-          <TextBlock x:Name="UnavailableTitle" Text="Esperando los auriculares" Style="{StaticResource Heading}"/>
+          <TextBlock x:Name="UnavailableTitle" Text="Audífonos desconectados" Style="{StaticResource Heading}"/>
           <TextBlock x:Name="UnavailableText" Text="Conecta los MOMENTUM 4 por Bluetooth para ajustar el sonido." Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,5,0,12"/>
           <Button x:Name="OpenBluetooth" Style="{StaticResource Button}" Content="Abrir Bluetooth" HorizontalAlignment="Left"/>
         </StackPanel>
@@ -240,7 +240,7 @@
       <Border x:Name="AudioPane" Style="{StaticResource Card}" Visibility="Collapsed">
         <StackPanel>
           <TextBlock Text="Ecualizador" Style="{StaticResource Heading}"/>
-          <TextBlock x:Name="EqualizerStatus" Text="Cargando ajustes de sonido…" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+          <TextBlock x:Name="EqualizerStatus" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,0"/>
           <StackPanel x:Name="EqualizerControls" Margin="0,12,0,0" Visibility="Collapsed">
             <StackPanel x:Name="Bands"/>
             <UniformGrid Rows="1" Margin="0,8,0,0">
@@ -257,7 +257,7 @@
       <Border x:Name="DevicesPane" Style="{StaticResource Card}" Visibility="Collapsed">
         <StackPanel>
           <TextBlock Text="Dispositivos vinculados" Style="{StaticResource Heading}"/>
-          <TextBlock x:Name="DevicesStatus" Text="Consultando los auriculares…" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,9"/>
+          <TextBlock x:Name="DevicesStatus" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,9"/>
           <ScrollViewer MaxHeight="250" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Peers"/></ScrollViewer>
           <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
             <Button x:Name="RefreshPeers" Style="{StaticResource Button}" Content="Actualizar" Margin="0,0,7,0"/>

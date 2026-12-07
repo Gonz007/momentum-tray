@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -22,9 +23,9 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Momentum Tray")]
 [assembly: AssemblyProduct("Momentum Tray")]
-[assembly: AssemblyDescription("Controles Bluetooth para los MOMENTUM 4")]
-[assembly: AssemblyVersion("1.1.3.0")]
-[assembly: AssemblyFileVersion("1.1.3.0")]
+[assembly: AssemblyDescription("Bluetooth controls for the MOMENTUM 4")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace MomentumTray
 {
@@ -58,6 +59,7 @@ namespace MomentumTray
         private readonly Forms.NotifyIcon icon;
         private readonly Forms.ContextMenuStrip menu;
         private readonly Appearance appearance;
+        private readonly UiText text;
         private Icon disconnected, connected;
         private readonly DispatcherTimer discovery, refresh, sliderDelay;
         private readonly Queue<Change> queuedChanges = new Queue<Change>();
@@ -81,18 +83,21 @@ namespace MomentumTray
 
         public Tray()
         {
+            text = new UiText(CultureInfo.CurrentUICulture);
             using (Stream xaml = Assembly.GetExecutingAssembly().GetManifestResourceStream("MomentumTray.Panel.xaml"))
                 window = (Window)XamlReader.Load(xaml);
+            window.Resources.MergedDictionaries.Add(text.Resources);
+            window.Language = XmlLanguage.GetLanguage(text.Language);
             window.Deactivated += delegate { if (window.IsVisible) HidePanel(); };
             window.PreviewKeyDown += (sender, args) => { if (args.Key == Key.Escape) { args.Handled = true; HidePanel(); } };
             window.SizeChanged += delegate { window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, (Action)Anchor); };
             window.Closing += (sender, args) => { if (!closing) { args.Cancel = true; HidePanel(); } };
 
             menu = new Forms.ContextMenuStrip { ShowImageMargin = false };
-            menu.Items.Add("Abrir panel", null, delegate { ShowPanel(); });
-            menu.Items.Add("Bluetooth de Windows", null, delegate { OpenBluetooth(); });
+            menu.Items.Add(text["OpenPanel"], null, delegate { ShowPanel(); });
+            menu.Items.Add(text["WindowsBluetooth"], null, delegate { OpenBluetooth(); });
             menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("Salir de Momentum Tray", null, delegate { Application.Current.Shutdown(); });
+            menu.Items.Add(text["Exit"], null, delegate { Application.Current.Shutdown(); });
             icon = new Forms.NotifyIcon { Text = "Momentum Tray", ContextMenuStrip = menu };
             icon.MouseClick += (sender, args) =>
             {
@@ -164,7 +169,7 @@ namespace MomentumTray
             for (int index = 0; index < timers.Length; index++)
             {
                 int seconds = timerValues[index];
-                var radio = new RadioButton { GroupName = "Power", Style = chip, Content = seconds == 0 ? "Nunca" : seconds / 60 + " min", Padding = new Thickness(3, 4, 3, 4) };
+                var radio = new RadioButton { GroupName = "Power", Style = chip, Content = seconds == 0 ? text["Never"] : text.Format("Minutes", seconds / 60), Padding = new Thickness(3, 4, 3, 4) };
                 radio.Click += delegate { UpdatePanel(device => device.Request(0x0600, 0, (byte)(seconds >> 8), (byte)seconds)); };
                 Control<System.Windows.Controls.Primitives.UniformGrid>("Timers").Children.Add(radio);
                 timers[index] = radio;
@@ -181,7 +186,7 @@ namespace MomentumTray
                 frequency.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
                 row.Children.Add(frequency);
                 bands[index] = new Slider { Minimum = -60, Maximum = 60, SmallChange = 1, LargeChange = 10, Style = (Style)window.Resources["Slider"] };
-                System.Windows.Automation.AutomationProperties.SetName(bands[index], "Ganancia de " + bandNames[index]);
+                System.Windows.Automation.AutomationProperties.SetName(bands[index], text.Format("BandGain", bandNames[index]));
                 Grid.SetColumn(bands[index], 1);
                 row.Children.Add(bands[index]);
                 bandValues[index] = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
@@ -234,7 +239,7 @@ namespace MomentumTray
                     }
                     Feedback(null);
                 }
-                catch (Exception) { Control<CheckBox>("AutoStart").IsChecked = !desired; Feedback("Windows no pudo guardar el inicio automático."); }
+                catch (Exception) { Control<CheckBox>("AutoStart").IsChecked = !desired; Feedback(text["StartupFailed"]); }
             };
         }
 
@@ -287,7 +292,7 @@ namespace MomentumTray
                 ShowCurrentPage();
                 RunNext();
             }
-            catch (Exception) { if (!closing && window.IsVisible) Feedback("Windows no pudo consultar Bluetooth."); }
+            catch (Exception) { if (!closing && window.IsVisible) Feedback(text["BluetoothQueryFailed"]); }
             finally { scanning = false; }
         }
 
@@ -358,7 +363,7 @@ namespace MomentumTray
         private void OpenBluetooth()
         {
             try { Process.Start(new ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true }); }
-            catch (Exception) { Feedback("Windows no pudo abrir su configuración de Bluetooth."); }
+            catch (Exception) { Feedback(text["BluetoothSettingsFailed"]); }
         }
 
         private void SetNoise(string mode)
@@ -430,12 +435,12 @@ namespace MomentumTray
                 Snapshot result = await Task.Run(() =>
                 {
                     if (device == null) device = new Headset(currentAddress);
-                    string error = null;
+                    Exception error = null;
                     if (change != null)
                     {
                         try { change.Apply(device); }
-                        catch (CommandRejected ex) { error = ex.Message; }
-                        catch (InvalidOperationException ex) { error = ex.Message; }
+                        catch (CommandRejected ex) { error = ex; }
+                        catch (SettingUnavailable ex) { error = ex; }
                     }
                     Snapshot snapshot = ReadPage(device, page);
                     snapshot.Feedback = error;
@@ -451,7 +456,7 @@ namespace MomentumTray
                 if (recovered) PrefetchMissing();
                 if (change != null && change.DiscardEqDraft && result.Feedback == null) audioEdited = false;
                 if (page == tab) PaintCurrentPage();
-                if (result.Feedback != null) Feedback(result.Feedback);
+                if (result.Feedback != null) Feedback(SettingErrorText(result.Feedback));
                 DrawStatus();
             }
             catch (CommandRejected ex)
@@ -461,7 +466,7 @@ namespace MomentumTray
                     headset = device;
                     connectionFailed = headset == null;
                     if (connectionFailed) { prefetchPages = 0; pageRefresh = false; }
-                    if (page == tab || change != null) Feedback(ex.Message);
+                    if (page == tab || change != null) Feedback(SettingErrorText(ex));
                     DrawStatus();
                 }
             }
@@ -473,8 +478,8 @@ namespace MomentumTray
                     prefetchPages = 0;
                     pageRefresh = false;
                     queuedChanges.Clear();
-                    string detail = ex is Win32Exception ? "Código de Bluetooth " + ((Win32Exception)ex).NativeErrorCode + "." : null;
-                    if (change != null) Feedback("No se pudo confirmar el cambio en los audífonos. " + detail);
+                    string detail = ex is Win32Exception ? " " + text.Format("BluetoothErrorCode", ((Win32Exception)ex).NativeErrorCode) : null;
+                    if (change != null) Feedback(text["ChangeUnconfirmed"] + detail);
                     DrawStatus();
                 }
                 if (device != null) device.Dispose();
@@ -495,6 +500,14 @@ namespace MomentumTray
                     RunNext();
                 }
             }
+        }
+
+        private string SettingErrorText(Exception error)
+        {
+            var rejected = error as CommandRejected;
+            if (rejected != null) return text.Format("RejectedCommand", rejected.Command, rejected.Error);
+            var unavailable = (SettingUnavailable)error;
+            return text[unavailable.Reason == SettingError.EqualizerUnsupported ? "EqualizerUnsupported" : "RefreshBeforeChanging"];
         }
 
         private static Snapshot ReadPage(Headset device, int page)
@@ -563,15 +576,15 @@ namespace MomentumTray
         {
             if (!HasCurrentNoise)
             {
-                Label("LevelLabel", "Intensidad");
+                Label("LevelLabel", text["Level"]);
                 Label("LevelValue", "");
                 return;
             }
             int level = (int)Math.Round(Control<Slider>("Level").Value);
             bool adaptive = Control<RadioButton>("Adaptive").IsChecked == true;
             bool off = Control<RadioButton>("Off").IsChecked == true;
-            Label("LevelLabel", adaptive ? "Ajuste automático" : off ? "Control de ruido apagado" : level < 50 ? "Cancelación activa" : level > 50 ? "Transparencia" : "Equilibrio");
-            Label("LevelValue", adaptive || off || level == 50 ? "" : Math.Abs(level - 50) * 2 + " %");
+            Label("LevelLabel", text[adaptive ? "AutomaticAdjustment" : off ? "NoiseControlOff" : level < 50 ? "CancellationActive" : level > 50 ? "Transparency" : "Balance"]);
+            Label("LevelValue", adaptive || off || level == 50 ? "" : text.Format("Percent", Math.Abs(level - 50) * 2));
         }
 
         private void PaintAudio(Equalizer equalizer, bool received)
@@ -589,8 +602,8 @@ namespace MomentumTray
                 PaintSwitch("Podcast", -1);
                 return;
             }
-            if (equalizer == null) { Label("EqualizerStatus", "El ecualizador de cinco bandas requiere firmware 3.18 o posterior."); return; }
-            Label("EqualizerStatus", equalizer.Mode == 1 ? "Ecualizador activo" : equalizer.Mode == 2 ? "Modo pódcast activo" : equalizer.Mode == 0 ? "Sonido neutro" : "Otro modo de sonido activo");
+            if (equalizer == null) { Label("EqualizerStatus", text["EqualizerUnsupported"]); return; }
+            Label("EqualizerStatus", text[equalizer.Mode == 1 ? "EqActive" : equalizer.Mode == 2 ? "PodcastActive" : equalizer.Mode == 0 ? "NeutralSound" : "OtherSound"]);
             if (!audioEdited)
                 for (int index = 0; index < bands.Length; index++)
                 {
@@ -612,7 +625,7 @@ namespace MomentumTray
             rows.Children.Clear();
             if (connections == null) { Label("DevicesStatus", ""); return; }
             int count = connections.Peers.FindAll(peer => peer.Connected).Count;
-            Label("DevicesStatus", connections.Peers.Count == 0 ? "Los audífonos no devolvieron dispositivos vinculados." : count == 1 ? "1 dispositivo conectado" : count + " dispositivos conectados");
+            Label("DevicesStatus", connections.Peers.Count == 0 ? text["NoDevices"] : count == 1 ? text["OneDeviceConnected"] : text.Format("DevicesConnected", count));
             foreach (Peer peer in connections.Peers)
             {
                 var row = new Grid { Margin = new Thickness(0, 0, 0, 5) };
@@ -620,14 +633,15 @@ namespace MomentumTray
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var names = new StackPanel { Margin = new Thickness(0, 4, 7, 4) };
                 bool computer = connections.Self == peer.Index;
-                names.Children.Add(new TextBlock { Text = computer ? "Este PC" : peer.Name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-                var status = new TextBlock { Text = peer.Connected ? "Conectado" : "Vinculado", FontSize = 11, Margin = new Thickness(0, 1, 0, 0) };
+                string name = computer ? text["ThisPc"] : string.IsNullOrEmpty(peer.Name) ? text.Format("UnnamedDevice", peer.Index + 1) : peer.Name;
+                names.Children.Add(new TextBlock { Text = name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                var status = new TextBlock { Text = text[peer.Connected ? "Connected" : "Paired"], FontSize = 11, Margin = new Thickness(0, 1, 0, 0) };
                 status.SetResourceReference(TextBlock.ForegroundProperty, peer.Connected ? "AccentText" : "Muted");
                 names.Children.Add(status);
                 row.Children.Add(names);
                 if (!computer && connections.Self >= 0)
                 {
-                    var action = new Button { Content = peer.Connected ? "Desconectar" : "Conectar", VerticalAlignment = VerticalAlignment.Center, Style = (Style)window.Resources["Button"] };
+                    var action = new Button { Content = text[peer.Connected ? "Disconnect" : "Connect"], VerticalAlignment = VerticalAlignment.Center, Style = (Style)window.Resources["Button"] };
                     action.Click += delegate { UpdatePanel(device => device.SetPeer(peer)); };
                     Grid.SetColumn(action, 1);
                     row.Children.Add(action);
@@ -660,13 +674,14 @@ namespace MomentumTray
             bool online = address != 0;
             bool measured = online && lastBattery >= 0 && lastBattery <= 100;
             icon.Icon = online ? connected : disconnected;
-            icon.Text = online ? (measured ? "MOMENTUM 4 · " + lastBattery + " %" : "MOMENTUM 4 · Bluetooth conectado") : "Momentum Tray · Sin conexión";
+            string percent = measured ? text.Format("Percent", lastBattery) : "—";
+            icon.Text = online ? "MOMENTUM 4 · " + (measured ? percent : text["BluetoothConnected"]) : "Momentum Tray · " + text["Disconnected"];
             Control<System.Windows.Shapes.Path>("BluetoothMark").Visibility = online ? Visibility.Visible : Visibility.Collapsed;
-            Label("Status", online ? "Bluetooth" : "Sin conexión");
-            Control<StackPanel>("ConnectionStatus").ToolTip = online && connectionFailed ? "Bluetooth conectado. El control de los audífonos no responde." : null;
+            Label("Status", online ? "Bluetooth" : text["Disconnected"]);
+            Control<StackPanel>("ConnectionStatus").ToolTip = online && connectionFailed ? text["ControlUnresponsive"] : null;
             Control<StackPanel>("BatteryStatus").Visibility = online ? Visibility.Visible : Visibility.Collapsed;
             Control<System.Windows.Shapes.Rectangle>("BatteryFill").Width = measured ? lastBattery * 0.08 : 0;
-            Label("Battery", measured ? lastBattery + " %" : "—");
+            Label("Battery", percent);
         }
 
         private void DrawPage()
@@ -682,8 +697,8 @@ namespace MomentumTray
             Control<Border>("UnavailablePane").Visibility = unavailable && tab != 3 ? Visibility.Visible : Visibility.Collapsed;
             if (unavailable)
             {
-                Label("UnavailableTitle", offline ? "Audífonos desconectados" : "Control Bluetooth no disponible");
-                Label("UnavailableText", offline ? "Conecta tus MOMENTUM 4 por Bluetooth para habilitar los controles." : "El panel reintenta la conexión automáticamente.");
+                Label("UnavailableTitle", text[offline ? "HeadphonesDisconnected" : "ControlUnavailable"]);
+                Label("UnavailableText", text[offline ? "ConnectHint" : "AutoRetry"]);
             }
             SetPageEnabled(enabled);
         }
@@ -774,7 +789,7 @@ namespace MomentumTray
         private sealed class Snapshot
         {
             public int Battery, Timer;
-            public string Feedback;
+            public Exception Feedback;
             public Noise Noise;
             public Equalizer Equalizer;
             public Connections Connections;

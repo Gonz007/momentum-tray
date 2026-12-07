@@ -189,98 +189,98 @@
       <StackPanel Margin="15,14,15,12">
       <Border BorderBrush="{DynamicResource Divider}" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,11">
         <UniformGrid Rows="1">
-          <RadioButton x:Name="TabNoise" Content="Ambiente" GroupName="Tabs" IsChecked="True" Style="{StaticResource Tab}"/>
-          <RadioButton x:Name="TabAudio" Content="Sonido" GroupName="Tabs" Style="{StaticResource Tab}"/>
-          <RadioButton x:Name="TabDevices" Content="Conexión" GroupName="Tabs" Style="{StaticResource Tab}"/>
-          <RadioButton x:Name="TabSettings" Content="Ajustes" GroupName="Tabs" Style="{StaticResource Tab}"/>
+          <RadioButton x:Name="TabNoise" Content="{DynamicResource Ui_NoiseTab}" GroupName="Tabs" IsChecked="True" Style="{StaticResource Tab}"/>
+          <RadioButton x:Name="TabAudio" Content="{DynamicResource Ui_AudioTab}" GroupName="Tabs" Style="{StaticResource Tab}"/>
+          <RadioButton x:Name="TabDevices" Content="{DynamicResource Ui_DevicesTab}" GroupName="Tabs" Style="{StaticResource Tab}"/>
+          <RadioButton x:Name="TabSettings" Content="{DynamicResource Ui_SettingsTab}" GroupName="Tabs" Style="{StaticResource Tab}"/>
         </UniformGrid>
       </Border>
       <Border x:Name="UnavailablePane" Style="{StaticResource Card}" Visibility="Collapsed">
         <StackPanel Margin="0,4">
-          <TextBlock x:Name="UnavailableTitle" Text="Audífonos desconectados" Style="{StaticResource Heading}"/>
-          <TextBlock x:Name="UnavailableText" Text="Conecta los MOMENTUM 4 por Bluetooth para ajustar el sonido." Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,5,0,12"/>
-          <Button x:Name="OpenBluetooth" Style="{StaticResource Button}" Content="Abrir Bluetooth" HorizontalAlignment="Left"/>
+          <TextBlock x:Name="UnavailableTitle" Text="{DynamicResource Ui_HeadphonesDisconnected}" Style="{StaticResource Heading}"/>
+          <TextBlock x:Name="UnavailableText" Text="{DynamicResource Ui_ConnectHint}" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,5,0,12"/>
+          <Button x:Name="OpenBluetooth" Style="{StaticResource Button}" Content="{DynamicResource Ui_OpenBluetooth}" HorizontalAlignment="Left"/>
         </StackPanel>
       </Border>
-      <Border x:Name="NoisePane" Style="{StaticResource Card}" Visibility="Collapsed" AutomationProperties.Name="Control de ruido">
+      <Border x:Name="NoisePane" Style="{StaticResource Card}" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource Ui_NoiseControl}">
         <StackPanel>
           <UniformGrid Rows="1">
-            <RadioButton x:Name="Custom" GroupName="Noise" Style="{StaticResource Mode}" AutomationProperties.Name="Personalizado">
-              <StackPanel><TextBlock Text="&#xE9E9;" Style="{StaticResource Glyph}"/><TextBlock Text="Personalizado"/></StackPanel>
+            <RadioButton x:Name="Custom" GroupName="Noise" Style="{StaticResource Mode}" AutomationProperties.Name="{DynamicResource Ui_Custom}">
+              <StackPanel><TextBlock Text="&#xE9E9;" Style="{StaticResource Glyph}"/><TextBlock Text="{DynamicResource Ui_Custom}"/></StackPanel>
             </RadioButton>
-            <RadioButton x:Name="Adaptive" GroupName="Noise" Style="{StaticResource Mode}" AutomationProperties.Name="Adaptativo">
-              <StackPanel><TextBlock Text="&#xE895;" Style="{StaticResource Glyph}"/><TextBlock Text="Adaptativo"/></StackPanel>
+            <RadioButton x:Name="Adaptive" GroupName="Noise" Style="{StaticResource Mode}" AutomationProperties.Name="{DynamicResource Ui_Adaptive}">
+              <StackPanel><TextBlock Text="&#xE895;" Style="{StaticResource Glyph}"/><TextBlock Text="{DynamicResource Ui_Adaptive}"/></StackPanel>
             </RadioButton>
-            <RadioButton x:Name="Off" GroupName="Noise" Style="{StaticResource Mode}" Margin="0" AutomationProperties.Name="Apagado">
-              <StackPanel><TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}"/><TextBlock Text="Apagado" HorizontalAlignment="Center"/></StackPanel>
+            <RadioButton x:Name="Off" GroupName="Noise" Style="{StaticResource Mode}" Margin="0" AutomationProperties.Name="{DynamicResource Ui_Off}">
+              <StackPanel><TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}"/><TextBlock Text="{DynamicResource Ui_Off}" HorizontalAlignment="Center"/></StackPanel>
             </RadioButton>
           </UniformGrid>
           <Grid Margin="0,12,0,0">
-            <TextBlock x:Name="LevelLabel" Text="Intensidad" Style="{StaticResource Small}" Foreground="{DynamicResource Primary}"/>
-            <TextBlock x:Name="LevelValue" Text="0 %" Style="{StaticResource Small}" Foreground="{DynamicResource AccentText}" HorizontalAlignment="Right"/>
+            <TextBlock x:Name="LevelLabel" Text="{DynamicResource Ui_Level}" Style="{StaticResource Small}" Foreground="{DynamicResource Primary}"/>
+            <TextBlock x:Name="LevelValue" Style="{StaticResource Small}" Foreground="{DynamicResource AccentText}" HorizontalAlignment="Right"/>
           </Grid>
-          <Slider x:Name="Level" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Style="{StaticResource Slider}" Margin="-2,4,-2,0" AutomationProperties.Name="Balance entre cancelación y transparencia"/>
+          <Slider x:Name="Level" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Style="{StaticResource Slider}" Margin="-2,4,-2,0" AutomationProperties.Name="{DynamicResource Ui_NoiseBalance}"/>
           <Grid Margin="0,0,0,13">
-            <TextBlock Text="Cancelación" Style="{StaticResource Small}"/>
-            <TextBlock Text="Equilibrio" Style="{StaticResource Small}" HorizontalAlignment="Center"/>
-            <TextBlock Text="Transparencia" Style="{StaticResource Small}" HorizontalAlignment="Right"/>
+            <TextBlock Text="{DynamicResource Ui_Cancellation}" Style="{StaticResource Small}"/>
+            <TextBlock Text="{DynamicResource Ui_Balance}" Style="{StaticResource Small}" HorizontalAlignment="Center"/>
+            <TextBlock Text="{DynamicResource Ui_Transparency}" Style="{StaticResource Small}" HorizontalAlignment="Right"/>
           </Grid>
           <Border Height="1" Background="{DynamicResource Divider}"/>
           <Grid Margin="0,10,0,0">
-            <TextBlock Text="Reducción de viento" VerticalAlignment="Center" FontSize="12.5"/>
+            <TextBlock Text="{DynamicResource Ui_WindReduction}" VerticalAlignment="Center" FontSize="12.5"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <RadioButton x:Name="WindOff" Content="No" GroupName="Wind" Style="{StaticResource Chip}" Padding="7,4"/>
-              <RadioButton x:Name="WindMax" Content="Máx." GroupName="Wind" Style="{StaticResource Chip}" Padding="7,4"/>
-              <RadioButton x:Name="WindAuto" Content="Auto" GroupName="Wind" Style="{StaticResource Chip}" Padding="7,4"/>
+              <RadioButton x:Name="WindOff" Content="{DynamicResource Ui_WindOff}" GroupName="Wind" Style="{StaticResource Chip}" Padding="7,4"/>
+              <RadioButton x:Name="WindMax" Content="{DynamicResource Ui_WindMax}" GroupName="Wind" Style="{StaticResource Chip}" Padding="7,4"/>
+              <RadioButton x:Name="WindAuto" Content="{DynamicResource Ui_WindAuto}" GroupName="Wind" Style="{StaticResource Chip}" Padding="7,4"/>
             </StackPanel>
           </Grid>
-          <CheckBox x:Name="PauseTransparency" Content="Pausar en transparencia máxima" Style="{StaticResource Switch}" Margin="0,5,0,0"/>
+          <CheckBox x:Name="PauseTransparency" Content="{DynamicResource Ui_PauseTransparency}" Style="{StaticResource Switch}" Margin="0,5,0,0"/>
         </StackPanel>
       </Border>
       <Border x:Name="AudioPane" Style="{StaticResource Card}" Visibility="Collapsed">
         <StackPanel>
-          <TextBlock Text="Ecualizador" Style="{StaticResource Heading}"/>
+          <TextBlock Text="{DynamicResource Ui_Equalizer}" Style="{StaticResource Heading}"/>
           <TextBlock x:Name="EqualizerStatus" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,0"/>
           <StackPanel x:Name="EqualizerControls" Margin="0,12,0,0" Visibility="Collapsed">
             <StackPanel x:Name="Bands"/>
             <UniformGrid Rows="1" Margin="0,8,0,0">
-              <Button x:Name="Neutral" Style="{StaticResource Button}" Content="Neutro" Margin="0,0,4,0"/>
-              <Button x:Name="ResetBands" Style="{StaticResource Button}" Content="Poner a cero" Margin="2,0"/>
-              <Button x:Name="ApplyEq" Style="{StaticResource AccentButton}" Content="Aplicar" Margin="4,0,0,0"/>
+              <Button x:Name="Neutral" Style="{StaticResource Button}" Content="{DynamicResource Ui_Neutral}" Margin="0,0,4,0"/>
+              <Button x:Name="ResetBands" Style="{StaticResource Button}" Content="{DynamicResource Ui_ZeroBands}" Margin="2,0"/>
+              <Button x:Name="ApplyEq" Style="{StaticResource AccentButton}" Content="{DynamicResource Ui_Apply}" Margin="4,0,0,0"/>
             </UniformGrid>
             <Border Height="1" Background="{DynamicResource Divider}" Margin="0,12,0,5"/>
-            <CheckBox x:Name="Bass" Content="Refuerzo de graves" Style="{StaticResource Switch}"/>
-            <CheckBox x:Name="Podcast" Content="Modo pódcast" Style="{StaticResource Switch}"/>
+            <CheckBox x:Name="Bass" Content="{DynamicResource Ui_BassBoost}" Style="{StaticResource Switch}"/>
+            <CheckBox x:Name="Podcast" Content="{DynamicResource Ui_Podcast}" Style="{StaticResource Switch}"/>
           </StackPanel>
         </StackPanel>
       </Border>
       <Border x:Name="DevicesPane" Style="{StaticResource Card}" Visibility="Collapsed">
         <StackPanel>
-          <TextBlock Text="Dispositivos vinculados" Style="{StaticResource Heading}"/>
+          <TextBlock Text="{DynamicResource Ui_PairedDevices}" Style="{StaticResource Heading}"/>
           <TextBlock x:Name="DevicesStatus" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,9"/>
           <ScrollViewer MaxHeight="250" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Peers"/></ScrollViewer>
           <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
-            <Button x:Name="RefreshPeers" Style="{StaticResource Button}" Content="Actualizar" Margin="0,0,7,0"/>
-            <Button x:Name="ManageBluetooth" Style="{StaticResource Button}" Content="Bluetooth de Windows"/>
+            <Button x:Name="RefreshPeers" Style="{StaticResource Button}" Content="{DynamicResource Ui_Refresh}" Margin="0,0,7,0"/>
+            <Button x:Name="ManageBluetooth" Style="{StaticResource Button}" Content="{DynamicResource Ui_WindowsBluetooth}"/>
           </StackPanel>
         </StackPanel>
       </Border>
       <Border x:Name="SettingsPane" Style="{StaticResource Card}" Visibility="Collapsed">
         <StackPanel>
-          <TextBlock Text="Audífonos" Style="{StaticResource Heading}" Margin="0,0,0,5"/>
+          <TextBlock Text="{DynamicResource Ui_Headphones}" Style="{StaticResource Heading}" Margin="0,0,0,5"/>
           <StackPanel x:Name="HeadsetSwitches">
-            <CheckBox x:Name="HeadDetection" Content="Detección de uso" Style="{StaticResource Switch}"/>
-            <CheckBox x:Name="SmartPause" Content="Pausa inteligente" Style="{StaticResource Switch}"/>
-            <CheckBox x:Name="TouchLock" Content="Bloquear controles táctiles" Style="{StaticResource Switch}"/>
-            <CheckBox x:Name="ComfortCall" Content="Comodidad en llamadas" Style="{StaticResource Switch}"/>
-            <CheckBox x:Name="AutoCall" Content="Responder al ponerse los audífonos" Style="{StaticResource Switch}"/>
+            <CheckBox x:Name="HeadDetection" Content="{DynamicResource Ui_OnHeadDetection}" Style="{StaticResource Switch}"/>
+            <CheckBox x:Name="SmartPause" Content="{DynamicResource Ui_SmartPause}" Style="{StaticResource Switch}"/>
+            <CheckBox x:Name="TouchLock" Content="{DynamicResource Ui_LockTouchControls}" Style="{StaticResource Switch}"/>
+            <CheckBox x:Name="ComfortCall" Content="{DynamicResource Ui_ComfortCalls}" Style="{StaticResource Switch}"/>
+            <CheckBox x:Name="AutoCall" Content="{DynamicResource Ui_AutoAnswer}" Style="{StaticResource Switch}"/>
             <StackPanel x:Name="TimerControls" Margin="0,6,0,0">
-              <TextBlock Text="Apagado automático" Style="{StaticResource Small}" Margin="0,0,0,3"/>
+              <TextBlock Text="{DynamicResource Ui_AutoPowerOff}" Style="{StaticResource Small}" Margin="0,0,0,3"/>
               <UniformGrid x:Name="Timers" Rows="1"/>
             </StackPanel>
           </StackPanel>
           <Border Height="1" Background="{DynamicResource Divider}" Margin="0,10,0,5"/>
-          <CheckBox x:Name="AutoStart" Content="Iniciar con Windows" Style="{StaticResource Switch}"/>
+          <CheckBox x:Name="AutoStart" Content="{DynamicResource Ui_StartWindows}" Style="{StaticResource Switch}"/>
         </StackPanel>
       </Border>
       <TextBlock x:Name="Feedback" Foreground="{DynamicResource Warning}" Margin="1,9,1,0" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"/>
@@ -289,8 +289,8 @@
         <Grid>
           <StackPanel x:Name="ConnectionStatus" Orientation="Horizontal" VerticalAlignment="Center">
             <Path x:Name="BluetoothMark" Visibility="Collapsed" Data="M4,4 L12,10 L8,13 L8,1 L12,4 L4,10" Width="14" Stretch="None" Stroke="{DynamicResource AccentText}" StrokeThickness="1.25" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBlock x:Name="Status" Text="Sin conexión" Style="{StaticResource Small}" VerticalAlignment="Center"/>
-            <StackPanel x:Name="BatteryStatus" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Batería de los MOMENTUM 4">
+            <TextBlock x:Name="Status" Text="{DynamicResource Ui_Disconnected}" Style="{StaticResource Small}" VerticalAlignment="Center"/>
+            <StackPanel x:Name="BatteryStatus" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="{DynamicResource Ui_BatteryTooltip}">
               <Border Width="1" Height="12" Background="{DynamicResource Divider}" Margin="0,0,10,0"/>
               <Canvas Width="17" Height="12" Margin="0,0,5,0" VerticalAlignment="Center">
                 <Path Data="M1,2 L13,2 L13,10 L1,10 Z M15,4 L15,8" Stroke="{DynamicResource Primary}" StrokeThickness="1.2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -299,7 +299,7 @@
               <TextBlock x:Name="Battery" Text="—" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
           </StackPanel>
-          <Button x:Name="ClosePanel" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Style="{StaticResource Button}" HorizontalAlignment="Right" Padding="6,5" FontSize="11" Background="Transparent" BorderBrush="Transparent" ToolTip="Cerrar panel" AutomationProperties.Name="Cerrar panel"/>
+          <Button x:Name="ClosePanel" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Style="{StaticResource Button}" HorizontalAlignment="Right" Padding="6,5" FontSize="11" Background="Transparent" BorderBrush="Transparent" ToolTip="{DynamicResource Ui_ClosePanel}" AutomationProperties.Name="{DynamicResource Ui_ClosePanel}"/>
         </Grid>
       </Border>
     </StackPanel>

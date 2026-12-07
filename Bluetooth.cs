@@ -59,11 +59,11 @@ namespace MomentumTray
                     var wait = new Timeval { Seconds = 5 };
                     int ready = select(0, IntPtr.Zero, ref write, ref fail, ref wait);
                     if (ready < 0) ThrowSocketError();
-                    if (ready == 0) throw new TimeoutException("El canal Bluetooth tardó demasiado en abrirse.");
+                    if (ready == 0) throw new TimeoutException("The Bluetooth connection did not open in time.");
                     int size = sizeof(int);
                     if (getsockopt(handle, 0xffff, 0x1007, out error, ref size) != 0) ThrowSocketError();
                     if (error != 0) throw new Win32Exception(error);
-                    if (fail.Count != 0) throw new IOException("El canal Bluetooth rechazó la conexión.");
+                    if (fail.Count != 0) throw new IOException("The Bluetooth connection was rejected.");
                 }
                 nonblocking = 0;
                 if (ioctlsocket(handle, 0x8004667e, ref nonblocking) != 0) ThrowSocketError();

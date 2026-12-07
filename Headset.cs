@@ -74,7 +74,7 @@ namespace MomentumTray
         public void ApplyEqualizer(int[] gains)
         {
             var current = ReadEqualizer();
-            if (current == null) throw new InvalidOperationException("El firmware no admite este ecualizador de cinco bandas.");
+            if (current == null) throw new SettingUnavailable(SettingError.EqualizerUnsupported);
             for (byte band = 0; band < current.Gains.Length; band++)
             {
                 int gain = Math.Min(current.Maximum, Math.Max(current.Minimum, gains[band]));
@@ -95,7 +95,6 @@ namespace MomentumTray
                 catch (CommandRejected) { continue; }
                 if (entry.Length < 3 || entry[0] != index) continue;
                 string name = Encoding.UTF8.GetString(entry, 3, entry.Length - 3).TrimEnd('\0').Trim();
-                if (string.IsNullOrEmpty(name)) name = "Dispositivo " + (index + 1);
                 connections.Peers.Add(new Peer { Index = index, Name = name, Connected = entry[2] != 0 });
             }
             return connections;
@@ -106,7 +105,7 @@ namespace MomentumTray
             Connections current = ReadConnections();
             Peer peer = current.Peers.Find(item => item.Index == chosen.Index && item.Name == chosen.Name);
             if (peer == null || current.Self == -1 || current.Self == chosen.Index)
-                throw new InvalidOperationException("Actualiza la lista antes de cambiar esta conexión.");
+                throw new SettingUnavailable(SettingError.PairedDevicesChanged);
             if (peer.Connected == chosen.Connected) Request(peer.Connected ? 0x1403 : 0x1402, peer.Index);
         }
 
@@ -130,7 +129,7 @@ namespace MomentumTray
                 if (marker[0] != 255) continue;
                 byte[] header = new byte[7];
                 link.ReadExactly(header);
-                if (header[0] != 3 || header[1] > 1) throw new InvalidDataException("Trama Bluetooth incompatible.");
+                if (header[0] != 3 || header[1] > 1) throw new InvalidDataException("Unsupported Bluetooth frame.");
                 byte[] data = new byte[header[2]];
                 link.ReadExactly(data);
                 if (header[1] == 1) link.ReadExactly(marker);
@@ -139,7 +138,7 @@ namespace MomentumTray
                 if (response == (command | 0x100)) return data;
                 if (response == (command | 0x180)) throw new CommandRejected(command, data.Length == 0 ? -1 : data[0]);
             }
-            throw new TimeoutException("Los auriculares tardaron demasiado en responder.");
+            throw new TimeoutException("The headphones did not respond in time.");
         }
 
         internal static int Word(byte[] data, int offset)
@@ -159,7 +158,21 @@ namespace MomentumTray
 
     internal sealed class CommandRejected : IOException
     {
-        public CommandRejected(int command, int error) : base(string.Format("Los auriculares rechazaron este ajuste ({0:X4}/{1}).", command, error)) { }
+        public readonly int Command, Error;
+
+        public CommandRejected(int command, int error) : base(string.Format("The headphones rejected command {0:X4} with error {1}.", command, error))
+        {
+            Command = command;
+            Error = error;
+        }
+    }
+
+    internal enum SettingError { EqualizerUnsupported, PairedDevicesChanged }
+
+    internal sealed class SettingUnavailable : InvalidOperationException
+    {
+        public readonly SettingError Reason;
+        public SettingUnavailable(SettingError reason) : base(reason.ToString()) { Reason = reason; }
     }
 
     internal sealed class Noise { public int Level, Wind, PauseInTransparency; public bool Adaptive, Off, SupportsOff; }

@@ -27,7 +27,7 @@ namespace MomentumTray
         public void Refresh()
         {
             bool light = SystemIsLight();
-            Color accent = GetColor(light ? UIColorType.AccentDark1 : UIColorType.AccentLight2);
+            Color accent = GetColor(UIColorType.Accent);
             bool contrast = SystemParameters.HighContrast;
             if (current != null && current.Light == light && current.Accent == accent && !current.HighContrast && !contrast) return;
             Apply(new Palette(light, accent, contrast));
@@ -115,7 +115,6 @@ namespace MomentumTray
             Colors["AccentText"] = ink;
             Colors["AccentHover"] = Mix(accent, onAccent, 0.07);
             Colors["AccentPressed"] = Mix(accent, onAccent, 0.15);
-            Colors["AccentWash"] = Mix(Colors["Panel"], accent, 0.16);
             Colors["OnAccent"] = highContrast ? SystemColors.HighlightTextColor : onAccent;
         }
 

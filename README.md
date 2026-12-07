@@ -1,10 +1,10 @@
 # Momentum Tray
 
-Control de escritorio en español para los Sennheiser MOMENTUM 4 en Windows 11 de 64 bits. Se abre junto al reloj y sigue el modo claro u oscuro de la barra de tareas y el color de énfasis de Windows. El panel y sus controles se actualizan mientras la aplicación está abierta.
+Control de escritorio en español para los Sennheiser MOMENTUM 4 en Windows 11 de 64 bits. Se abre junto al reloj y sigue el modo claro u oscuro de la barra de tareas. Los botones seleccionados usan el color de énfasis de Windows y se actualizan mientras la aplicación está abierta. La parte inferior del panel muestra la conexión Bluetooth y la batería.
 
 | Modo oscuro | Modo claro |
 | --- | --- |
-| ![Panel oscuro con énfasis turquesa](assets/vista-oscura.png) | ![Panel claro con énfasis azul](assets/vista-clara.png) |
+| ![Panel oscuro con énfasis verde azulado](assets/vista-oscura.png) | ![Panel claro con énfasis azul](assets/vista-clara.png) |
 
 ## Uso
 

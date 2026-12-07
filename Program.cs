@@ -23,8 +23,8 @@ using Forms = System.Windows.Forms;
 [assembly: AssemblyTitle("Momentum Tray")]
 [assembly: AssemblyProduct("Momentum Tray")]
 [assembly: AssemblyDescription("Controles Bluetooth para los MOMENTUM 4")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 
 namespace MomentumTray
 {
@@ -255,7 +255,7 @@ namespace MomentumTray
                 lastBattery = -1;
                 connectionFailed = false;
                 if (!busy) ReleaseHeadset();
-                DrawHeader();
+                DrawStatus();
                 DrawPage();
                 if (window.IsVisible) UpdatePanel();
             }
@@ -271,7 +271,7 @@ namespace MomentumTray
             screen = Forms.Screen.FromPoint(Forms.Cursor.Position);
             connectionFailed = false;
             ReadStartupSetting();
-            DrawHeader();
+            DrawStatus();
             DrawPage();
             var work = screen.WorkingArea;
             window.Left = work.Right - 390;
@@ -380,7 +380,7 @@ namespace MomentumTray
                 if (discardEqDraft && result.Feedback == null) audioEdited = false;
                 if (page == tab && !waitingForSlider && queuedChanges.Count == 0) Paint(result, page);
                 if (result.Feedback != null) Feedback(result.Feedback);
-                DrawHeader();
+                DrawStatus();
             }
             catch (CommandRejected ex)
             {
@@ -390,7 +390,7 @@ namespace MomentumTray
                     shownTab = -1;
                     connectionFailed = headset == null;
                     Feedback(ex.Message);
-                    DrawHeader();
+                    DrawStatus();
                 }
             }
             catch (Exception ex)
@@ -402,7 +402,7 @@ namespace MomentumTray
                     shownTab = -1;
                     string detail = ex is Win32Exception ? "Código de Bluetooth " + ((Win32Exception)ex).NativeErrorCode + "." : null;
                     if (change != null) Feedback("No se pudo confirmar el cambio en los audífonos. " + detail);
-                    DrawHeader();
+                    DrawStatus();
                 }
                 if (device != null) device.Dispose();
                 headset = null;
@@ -563,16 +563,18 @@ namespace MomentumTray
             item.IsEnabled = value >= 0 && available;
         }
 
-        private void DrawHeader()
+        private void DrawStatus()
         {
             bool online = address != 0;
-            bool ready = online && headset != null && !connectionFailed;
+            bool measured = online && lastBattery >= 0 && lastBattery <= 100;
             icon.Icon = online ? connected : disconnected;
-            icon.Text = online ? (lastBattery >= 0 && lastBattery <= 100 ? "MOMENTUM 4 · " + lastBattery + " %" : "MOMENTUM 4 · Bluetooth conectado") : "Momentum Tray · Sin conexión";
-            Control<System.Windows.Shapes.Ellipse>("StatusDot").SetResourceReference(System.Windows.Shapes.Shape.FillProperty, online ? "AccentText" : "Muted");
-            Label("Status", ready ? "Conectados por Bluetooth" : online ? connectionFailed ? "Control sin respuesta" : "Conectados a Windows" : "Sin conexión Bluetooth");
-            Label("Battery", online && lastBattery >= 0 && lastBattery <= 100 ? lastBattery + " %" : "—");
-            Label("Firmware", ready ? "Firmware " + headset.Firmware : "Bluetooth local");
+            icon.Text = online ? (measured ? "MOMENTUM 4 · " + lastBattery + " %" : "MOMENTUM 4 · Bluetooth conectado") : "Momentum Tray · Sin conexión";
+            Control<System.Windows.Shapes.Path>("BluetoothMark").Visibility = online ? Visibility.Visible : Visibility.Collapsed;
+            Label("Status", online ? "Bluetooth" : "Sin conexión");
+            Control<StackPanel>("ConnectionStatus").ToolTip = online && connectionFailed ? "Bluetooth conectado. El control de los audífonos no responde." : null;
+            Control<StackPanel>("BatteryStatus").Visibility = online ? Visibility.Visible : Visibility.Collapsed;
+            Control<System.Windows.Shapes.Rectangle>("BatteryFill").Width = measured ? lastBattery * 0.08 : 0;
+            Label("Battery", measured ? lastBattery + " %" : "—");
         }
 
         private void DrawPage()
@@ -618,7 +620,7 @@ namespace MomentumTray
             menu.ForeColor = palette.Drawing("Primary");
             foreach (Forms.ToolStripItem item in menu.Items) item.ForeColor = menu.ForeColor;
             menu.Renderer = new Forms.ToolStripProfessionalRenderer(new MenuColors(palette)) { RoundedEdges = false };
-            DrawHeader();
+            DrawStatus();
             if (oldConnected != null) oldConnected.Dispose();
             if (oldDisconnected != null) oldDisconnected.Dispose();
         }

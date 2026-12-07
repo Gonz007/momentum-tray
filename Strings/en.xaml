@@ -72,6 +72,9 @@
   <sys:String x:Key="Ui_Paired">Paired</sys:String>
   <sys:String x:Key="Ui_Disconnect">Disconnect</sys:String>
   <sys:String x:Key="Ui_Connect">Connect</sys:String>
+  <sys:String x:Key="Ui_Connecting">Connecting…</sys:String>
+  <sys:String x:Key="Ui_Disconnecting">Disconnecting…</sys:String>
+  <sys:String x:Key="Ui_PeerChangeUnconfirmed">The headphones did not confirm the connection change.</sys:String>
   <sys:String x:Key="Ui_BluetoothConnected">Bluetooth connected</sys:String>
   <sys:String x:Key="Ui_ControlUnresponsive">Bluetooth is connected. The headphones aren't responding to control requests.</sys:String>
   <sys:String x:Key="Ui_ControlUnavailable">Bluetooth controls unavailable</sys:String>

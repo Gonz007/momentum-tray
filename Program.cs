@@ -24,8 +24,8 @@ using Forms = System.Windows.Forms;
 [assembly: AssemblyTitle("Momentum Tray")]
 [assembly: AssemblyProduct("Momentum Tray")]
 [assembly: AssemblyDescription("Bluetooth controls for the MOMENTUM 4")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyFileVersion("1.2.1.0")]
 
 namespace MomentumTray
 {
@@ -61,7 +61,7 @@ namespace MomentumTray
         private readonly Appearance appearance;
         private readonly UiText text;
         private Icon disconnected, connected;
-        private readonly DispatcherTimer discovery, refresh, sliderDelay;
+        private readonly DispatcherTimer discovery, refresh, peerRefresh, sliderDelay;
         private readonly Queue<Change> queuedChanges = new Queue<Change>();
         private readonly Snapshot[] pages = new Snapshot[4];
         private readonly Window window;
@@ -76,6 +76,8 @@ namespace MomentumTray
         private bool scanning, discoveryComplete, busy, painting, audioEdited, waitingForSlider, pageRefresh, closing, connectionFailed;
         private int tab, prefetchPages, writingPage = -1, connectionGeneration, lastBattery = -1, previousPodcastMode;
         private int panelOpening, noiseReadOpening = -1;
+        private Peer pendingPeer;
+        private DateTime peerChangeDeadline;
         private DateTime lastHidden = DateTime.MinValue;
         private Forms.Screen screen;
         private bool anchoring;
@@ -118,6 +120,9 @@ namespace MomentumTray
             discovery.Tick += delegate { Scan(); };
             refresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(9) };
             refresh.Tick += delegate { if (window.IsVisible) UpdatePanel(); };
+            peerRefresh = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            peerRefresh.Tick += delegate { RunNext(checkPeers: true); };
+            window.IsVisibleChanged += delegate { UpdatePeerMonitor(); };
             discovery.Start();
             refresh.Start();
             Scan();
@@ -268,6 +273,7 @@ namespace MomentumTray
                 address = found;
                 connectionGeneration++;
                 noiseReadOpening = -1;
+                pendingPeer = null;
                 queuedChanges.Clear();
                 sliderDelay.Stop();
                 waitingForSlider = false;
@@ -395,11 +401,12 @@ namespace MomentumTray
                 if (pages[page] == null) prefetchPages |= 1 << page;
         }
 
-        private async void RunNext()
+        private async void RunNext(bool checkPeers = false)
         {
             if (busy || closing || address == 0) return;
             Change change = queuedChanges.Count == 0 ? null : queuedChanges.Dequeue();
             int page;
+            bool peerCheckOnly = false;
             if (change != null) page = change.Page;
             else if (waitingForSlider) return;
             else if (window.IsVisible && pageRefresh)
@@ -411,6 +418,11 @@ namespace MomentumTray
             {
                 page = (prefetchPages & (1 << tab)) != 0 ? tab : 0;
                 while ((prefetchPages & (1 << page)) == 0) page++;
+            }
+            else if (checkPeers && window.IsVisible && tab == 2 && headset != null && !connectionFailed && pages[2] != null)
+            {
+                page = 2;
+                peerCheckOnly = true;
             }
             else
             {
@@ -435,6 +447,7 @@ namespace MomentumTray
                 Snapshot result = await Task.Run(() =>
                 {
                     if (device == null) device = new Headset(currentAddress);
+                    if (peerCheckOnly) return new Snapshot { Connections = device.ReadConnections() };
                     Exception error = null;
                     if (change != null)
                     {
@@ -450,14 +463,17 @@ namespace MomentumTray
                 headset = device;
                 bool recovered = connectionFailed;
                 connectionFailed = false;
-                lastBattery = result.Battery;
+                if (!peerCheckOnly) lastBattery = result.Battery;
+                Snapshot previous = pages[page];
                 pages[page] = result;
                 if (page == 0 && window.IsVisible && opening == panelOpening) noiseReadOpening = opening;
                 if (recovered) PrefetchMissing();
                 if (change != null && change.DiscardEqDraft && result.Feedback == null) audioEdited = false;
-                if (page == tab) PaintCurrentPage();
+                bool peerChangeFinished = page == 2 && CompletePeerChange(result.Connections, result.Feedback != null);
+                if (page == tab && (page != 2 || previous == null || peerChangeFinished || !result.Connections.Matches(previous.Connections)))
+                    PaintCurrentPage();
                 if (result.Feedback != null) Feedback(SettingErrorText(result.Feedback));
-                DrawStatus();
+                if (!peerCheckOnly) DrawStatus();
             }
             catch (CommandRejected ex)
             {
@@ -466,7 +482,8 @@ namespace MomentumTray
                     headset = device;
                     connectionFailed = headset == null;
                     if (connectionFailed) { prefetchPages = 0; pageRefresh = false; }
-                    if (page == tab || change != null) Feedback(SettingErrorText(ex));
+                    if (page == 2 && change != null) CancelPeerChange();
+                    if ((page == tab && !peerCheckOnly) || change != null) Feedback(SettingErrorText(ex));
                     DrawStatus();
                 }
             }
@@ -478,6 +495,7 @@ namespace MomentumTray
                     prefetchPages = 0;
                     pageRefresh = false;
                     queuedChanges.Clear();
+                    CancelPeerChange();
                     string detail = ex is Win32Exception ? " " + text.Format("BluetoothErrorCode", ((Win32Exception)ex).NativeErrorCode) : null;
                     if (change != null) Feedback(text["ChangeUnconfirmed"] + detail);
                     DrawStatus();
@@ -619,6 +637,33 @@ namespace MomentumTray
 
         private void DrawBand(int band) { bandValues[band].Text = (bands[band].Value / 10).ToString("+0.0;-0.0;0") + " dB"; }
 
+        private void StartPeerChange(Peer peer)
+        {
+            if (pendingPeer != null || address == 0) return;
+            pendingPeer = peer;
+            peerChangeDeadline = DateTime.UtcNow.AddSeconds(15);
+            PaintConnections(pages[2].Connections);
+            UpdatePanel(device => device.SetPeer(peer), targetPage: 2);
+        }
+
+        private bool CompletePeerChange(Connections connections, bool rejected)
+        {
+            if (pendingPeer == null) return false;
+            Peer current = connections.Peers.Find(peer => peer.SameDevice(pendingPeer));
+            bool confirmed = current != null && current.Connected != pendingPeer.Connected;
+            if (!rejected && !confirmed && current != null && DateTime.UtcNow < peerChangeDeadline) return false;
+            pendingPeer = null;
+            if (!rejected && !confirmed && tab == 2) Feedback(text["PeerChangeUnconfirmed"]);
+            return true;
+        }
+
+        private void CancelPeerChange()
+        {
+            if (pendingPeer == null) return;
+            pendingPeer = null;
+            if (tab == 2 && pages[2] != null) PaintConnections(pages[2].Connections);
+        }
+
         private void PaintConnections(Connections connections)
         {
             StackPanel rows = Control<StackPanel>("Peers");
@@ -635,14 +680,16 @@ namespace MomentumTray
                 bool computer = connections.Self == peer.Index;
                 string name = computer ? text["ThisPc"] : string.IsNullOrEmpty(peer.Name) ? text.Format("UnnamedDevice", peer.Index + 1) : peer.Name;
                 names.Children.Add(new TextBlock { Text = name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-                var status = new TextBlock { Text = text[peer.Connected ? "Connected" : "Paired"], FontSize = 11, Margin = new Thickness(0, 1, 0, 0) };
+                bool changing = pendingPeer != null && peer.SameDevice(pendingPeer);
+                string statusKey = changing ? (pendingPeer.Connected ? "Disconnecting" : "Connecting") : (peer.Connected ? "Connected" : "Paired");
+                var status = new TextBlock { Text = text[statusKey], FontSize = 11, Margin = new Thickness(0, 1, 0, 0) };
                 status.SetResourceReference(TextBlock.ForegroundProperty, peer.Connected ? "AccentText" : "Muted");
                 names.Children.Add(status);
                 row.Children.Add(names);
                 if (!computer && connections.Self >= 0)
                 {
-                    var action = new Button { Content = text[peer.Connected ? "Disconnect" : "Connect"], VerticalAlignment = VerticalAlignment.Center, Style = (Style)window.Resources["Button"] };
-                    action.Click += delegate { UpdatePanel(device => device.SetPeer(peer)); };
+                    var action = new Button { Content = text[peer.Connected ? "Disconnect" : "Connect"], IsEnabled = pendingPeer == null, VerticalAlignment = VerticalAlignment.Center, Style = (Style)window.Resources["Button"] };
+                    action.Click += delegate { StartPeerChange(peer); };
                     Grid.SetColumn(action, 1);
                     row.Children.Add(action);
                 }
@@ -701,6 +748,12 @@ namespace MomentumTray
                 Label("UnavailableText", text[offline ? "ConnectHint" : "AutoRetry"]);
             }
             SetPageEnabled(enabled);
+            UpdatePeerMonitor();
+        }
+
+        private void UpdatePeerMonitor()
+        {
+            peerRefresh.IsEnabled = !closing && window.IsVisible && tab == 2 && address != 0;
         }
 
         private void SetPageEnabled(bool enabled)
@@ -742,6 +795,7 @@ namespace MomentumTray
             closing = true;
             discovery.Stop();
             refresh.Stop();
+            peerRefresh.Stop();
             sliderDelay.Stop();
             appearance.Dispose();
             icon.Visible = false;

@@ -72,6 +72,9 @@
   <sys:String x:Key="Ui_Paired">Vinculado</sys:String>
   <sys:String x:Key="Ui_Disconnect">Desconectar</sys:String>
   <sys:String x:Key="Ui_Connect">Conectar</sys:String>
+  <sys:String x:Key="Ui_Connecting">Conectando…</sys:String>
+  <sys:String x:Key="Ui_Disconnecting">Desconectando…</sys:String>
+  <sys:String x:Key="Ui_PeerChangeUnconfirmed">Los audífonos no confirmaron el cambio de conexión.</sys:String>
   <sys:String x:Key="Ui_BluetoothConnected">Bluetooth conectado</sys:String>
   <sys:String x:Key="Ui_ControlUnresponsive">Bluetooth conectado. El control de los audífonos no responde.</sys:String>
   <sys:String x:Key="Ui_ControlUnavailable">Control Bluetooth no disponible</sys:String>

@@ -23,7 +23,7 @@ Closing the panel leaves Momentum Tray in the system tray. To quit, right-click 
 | Devices (**Conexión**) | View paired devices, connect or disconnect other paired devices, and open Windows Bluetooth settings. |
 | Settings (**Ajustes**) | On-head detection, smart pause, touch control lock, call comfort, auto-answer, auto power-off, and launch at sign-in. |
 
-Momentum Tray reads the four tabs in the background when it detects the headphones. It refreshes values over Bluetooth. When you reopen the panel, the noise control mode and percentage appear after a fresh reading so changes made with the headset's touch controls are reflected. Use Sennheiser Smart Control Plus for firmware updates and hearing personalization.
+Momentum Tray reads the four tabs in the background when it detects the headphones. It refreshes values over Bluetooth. The Devices tab checks the connection status while it is open and shows when a device is connecting or disconnecting, until the headphones confirm the change. When you reopen the panel, the noise control mode and percentage appear after a fresh reading so changes made with the headset's touch controls are reflected. Use Sennheiser Smart Control Plus for firmware updates and hearing personalization.
 
 ## Build from source
 

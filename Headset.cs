@@ -103,7 +103,7 @@ namespace MomentumTray
         public void SetPeer(Peer chosen)
         {
             Connections current = ReadConnections();
-            Peer peer = current.Peers.Find(item => item.Index == chosen.Index && item.Name == chosen.Name);
+            Peer peer = current.Peers.Find(item => item.SameDevice(chosen));
             if (peer == null || current.Self == -1 || current.Self == chosen.Index)
                 throw new SettingUnavailable(SettingError.PairedDevicesChanged);
             if (peer.Connected == chosen.Connected) Request(peer.Connected ? 0x1403 : 0x1402, peer.Index);
@@ -177,6 +177,25 @@ namespace MomentumTray
 
     internal sealed class Noise { public int Level, Wind, PauseInTransparency; public bool Adaptive, Off, SupportsOff; }
     internal sealed class Equalizer { public int Minimum, Maximum, Mode, Bass; public readonly int[] Gains = new int[5]; }
-    internal sealed class Connections { public int Self; public readonly List<Peer> Peers = new List<Peer>(); }
-    internal sealed class Peer { public byte Index; public string Name; public bool Connected; }
+    internal sealed class Connections
+    {
+        public int Self;
+        public readonly List<Peer> Peers = new List<Peer>();
+
+        public bool Matches(Connections previous)
+        {
+            if (previous == null || Self != previous.Self || Peers.Count != previous.Peers.Count) return false;
+            for (int i = 0; i < Peers.Count; i++)
+                if (!Peers[i].SameDevice(previous.Peers[i]) || Peers[i].Connected != previous.Peers[i].Connected) return false;
+            return true;
+        }
+    }
+
+    internal sealed class Peer
+    {
+        public byte Index;
+        public string Name;
+        public bool Connected;
+        public bool SameDevice(Peer other) { return Index == other.Index && Name == other.Name; }
+    }
 }
